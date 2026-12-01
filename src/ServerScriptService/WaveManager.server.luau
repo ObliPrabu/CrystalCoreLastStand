@@ -203,6 +203,7 @@ core:GetAttributeChangedSignal("Health"):Connect(function()
 end)
 
 local function damageCore(amount)
+	if core:GetAttribute("God") then return end -- admin Core God Mode: no damage
 	local hp = math.max((core:GetAttribute("Health") or 0) - amount, 0)
 	core:SetAttribute("Health", hp)
 	coreHitSound.PlaybackSpeed = 0.9 + math.random() * 0.25
