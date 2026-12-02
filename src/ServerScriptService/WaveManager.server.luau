@@ -95,6 +95,36 @@ local function pickType(w)
 	return ENEMY_TYPES.Zombie
 end
 
+-- Special waves: a twist announced with a toast (never on a normal boss wave; every 10th wave has TWO bosses)
+local Lighting = game:GetService("Lighting")
+local SPECIAL_WAVES = {
+	Double = { name = "DOUBLE BOSS", text = "Two bosses are coming!", double = true },
+	Rush = { name = "RUSH WAVE", text = "A fast pack is sprinting at the Core!", countMult = 1.5, gap = 0.5,
+		pick = function(w) return (w >= 4 and math.random() < 0.2) and ENEMY_TYPES.Exploder or ENEMY_TYPES.Runner end },
+	Fog = { name = "FOG WAVE", text = "A thick fog hides the enemies!", fog = true, countMult = 1.25 },
+}
+local function getSpecial(w)
+	if w % 10 == 0 then return SPECIAL_WAVES.Double end
+	if w % 5 == 0 then return nil end
+	if w % 6 == 3 then return SPECIAL_WAVES.Rush end
+	if w % 8 == 6 then return SPECIAL_WAVES.Fog end
+	return nil
+end
+
+local fogSaved
+local function setFog(on)
+	if on then
+		if not fogSaved then fogSaved = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor } end
+		Lighting.FogColor = Color3.fromRGB(170, 175, 190)
+		TweenService:Create(Lighting, TweenInfo.new(1.5), { FogStart = 10, FogEnd = 110 }):Play()
+	elseif fogSaved then
+		local s = fogSaved
+		fogSaved = nil
+		Lighting.FogColor = s[3]
+		TweenService:Create(Lighting, TweenInfo.new(1.5), { FogStart = s[1], FogEnd = s[2] }):Play()
+	end
+end
+
 local function pickSpawn()
 	local list = {}
 	for _, c in ipairs(Workspace:GetChildren()) do
@@ -607,6 +637,7 @@ while true do
 	enemyFolder:ClearAllChildren()
 	core:SetAttribute("Health", 0)
 	label.Text = "Choose a difficulty!"
+	setFog(false)
 
 	-- fresh start: remove turrets, reset upgrades, coins and ammo
 	local turrets = Workspace:FindFirstChild("Turrets")
@@ -659,15 +690,23 @@ while true do
 		local isBossWave = waveNum % BOSS_EVERY == 0
 		toast(isBossWave and ("WAVE " .. waveNum .. " - BOSS INCOMING!") or ("Wave " .. waveNum))
 		print(selectedDiff, "- wave", waveNum, "starting")
+		local special = getSpecial(waveNum)
+		setFog(special ~= nil and special.fog == true)
+		if special then toast(special.name .. " - " .. special.text) end
 
 		local count = math.min(diff.countBase + waveNum * diff.countPerWave, MAX_ENEMIES_PER_WAVE)
+		if special and special.countMult then count = math.floor(count * special.countMult) end
 		for _ = 1, count do
 			if gameOver or skipNow then break end
-			spawnEnemy(pickType(waveNum))
-			task.wait(1)
+			spawnEnemy(special and special.pick and special.pick(waveNum) or pickType(waveNum))
+			task.wait(special and special.gap or 1)
 		end
 		if isBossWave and not gameOver and not skipNow then
 			spawnEnemy(ENEMY_TYPES.Boss)
+			if special and special.double then
+				task.wait(1.5)
+				spawnEnemy(ENEMY_TYPES.Boss)
+			end
 		end
 
 		while alive > 0 and not gameOver and not skipNow do
@@ -690,6 +729,7 @@ while true do
 			end
 		elseif not gameOver then
 			toast("Wave " .. waveNum .. " cleared!")
+			setFog(false)
 			if waveNum >= diff.goalWaves then
 				won = true
 				gameOver = true
@@ -724,6 +764,7 @@ while true do
 	enemyFolder:ClearAllChildren()
 	alarmSound:Stop()
 	core:SetAttribute("Health", 0) -- closes the shop until the next round starts
+	setFog(false)
 	Workspace:SetAttribute("TimeLeft", -1)
 	if endless then
 		label.Text = ("ENDLESS over (%s, %d min) - you cleared %d waves"):format(selectedDiff, endlessMinutes, reached)

@@ -92,13 +92,21 @@ hpText.Text = "100 / 100"
 hpText.ZIndex = 3
 hpText.Parent = barBack
 
+local lastH, lastMax = 100, 100
 local function setHealth(h, maxH)
+	lastH, lastMax = h, maxH
 	maxH = math.max(maxH, 1)
 	local frac = math.clamp(h / maxH, 0, 1)
 	barFill.Size = UDim2.fromScale(frac, 1)
 	barFill.BackgroundColor3 = Color3.fromRGB(220 * (1 - frac) + 60, 200 * frac + 30, 60)
+	if player:GetAttribute("Colorblind") then -- Settings menu: blue / yellow / orange instead of green / red
+		barFill.BackgroundColor3 = frac > 0.5 and Color3.fromRGB(0, 114, 178)
+			or frac > 0.25 and Color3.fromRGB(240, 228, 66)
+			or Color3.fromRGB(213, 94, 0)
+	end
 	hpText.Text = ("%d / %d"):format(math.ceil(h), math.ceil(maxH))
 end
+player:GetAttributeChangedSignal("Colorblind"):Connect(function() setHealth(lastH, lastMax) end)
 
 local healthConn
 local function watchCharacter(char)

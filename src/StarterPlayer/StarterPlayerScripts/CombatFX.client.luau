@@ -26,6 +26,7 @@ gui.Parent = playerGui
 local shakeTime, shakeDuration, shakeMagnitude = 0, 0, 0
 
 local function shake(magnitude, duration)
+	if player:GetAttribute("NoShake") then return end -- Settings menu: camera shake off
 	if magnitude * 1 >= shakeMagnitude * (1 - shakeTime / math.max(shakeDuration, 0.01)) then
 		shakeMagnitude, shakeDuration, shakeTime = magnitude, duration, 0
 	end
